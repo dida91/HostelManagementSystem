@@ -46,7 +46,10 @@ _EMBEDDING_PREFIXES = ("gemini-embedding-", "text-embedding-")
 def estimate_cost_usd(
     model: str, input_tokens: int | None, output_tokens: int | None
 ) -> Decimal | None:
-    if model.startswith(_EMBEDDING_PREFIXES) and get_settings().ai.gemini_embedding_free_tier:
+    ai_settings = get_settings().ai
+    if ai_settings.ai_provider == "ollama" and not model.startswith("gemini-"):
+        return Decimal("0.000000")
+    if model.startswith(_EMBEDDING_PREFIXES) and ai_settings.gemini_embedding_free_tier:
         return Decimal("0.000000")
 
     key = next((k for k in _PRICING if model.startswith(k)), None)
@@ -136,7 +139,7 @@ async def ai_span(
                         request_id=request_id_ctx.get(),
                         user_id=span.user_id,
                         operation=operation,
-                        provider="gemini",
+                        provider=get_settings().ai.ai_provider,
                         model=model,
                         prompt_version=prompt_version,
                         status=span.status,

@@ -33,19 +33,27 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     log.info(
         "startup",
         app_env=settings.app_env,
+        ai_provider=settings.ai.ai_provider,
         ai_configured=settings.ai.is_configured,
-        text_model=settings.ai.gemini_text_model,
-        embedding_model=settings.ai.gemini_embedding_model,
-        embedding_dim=settings.ai.gemini_embedding_dim,
+        text_model=settings.ai.text_model,
+        embedding_model=settings.ai.embedding_model,
+        embedding_dim=settings.ai.embedding_dim,
     )
     yield
+    from app.core import ratelimit
+    from app.core.db import async_engine
+
+    if ratelimit._client is not None:
+        await ratelimit._client.aclose()
+        ratelimit._client = None
+    await async_engine.dispose()
     log.info("shutdown")
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="Kutumba Hostel Management API",
+        title="Kutumba 1 Hostel Management API",
         description="AI-Powered Smart Hostel Management and Data Analytics System",
         version="0.1.0",
         lifespan=lifespan,

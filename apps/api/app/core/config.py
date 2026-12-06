@@ -13,6 +13,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AppEnv = Literal["local", "test", "staging", "production"]
+AIProviderName = Literal["ollama", "gemini"]
 
 
 class ConfigurationError(RuntimeError):
@@ -20,10 +21,23 @@ class ConfigurationError(RuntimeError):
 
 
 class AISettings(BaseSettings):
-    """Gemini / AI provider configuration."""
+    """AI provider configuration (local Ollama or Google Gemini)."""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    ai_provider: AIProviderName = Field(default="ollama", alias="AI_PROVIDER")
+
+    # --- Local Ollama ---
+    ollama_base_url: str = Field(default="http://localhost:11434", alias="OLLAMA_BASE_URL")
+    ollama_text_model: str = Field(default="qwen2.5:3b", alias="OLLAMA_TEXT_MODEL")
+    ollama_fast_model: str = Field(default="qwen2.5:3b", alias="OLLAMA_FAST_MODEL")
+    ollama_embedding_model: str = Field(default="nomic-embed-text", alias="OLLAMA_EMBEDDING_MODEL")
+    ollama_embedding_dim: int = Field(default=768, alias="OLLAMA_EMBEDDING_DIM")
+    ollama_timeout_seconds: float = Field(default=120.0, alias="OLLAMA_TIMEOUT_SECONDS")
+    ollama_max_retries: int = Field(default=2, alias="OLLAMA_MAX_RETRIES")
+    ollama_max_tool_iterations: int = Field(default=5, alias="OLLAMA_MAX_TOOL_ITERATIONS")
+
+    # --- Google Gemini (optional fallback / legacy) ---
     gemini_api_key: SecretStr | None = Field(default=None, alias="GEMINI_API_KEY")
     gemini_text_model: str = Field(default="gemini-3.5-flash", alias="GEMINI_TEXT_MODEL")
     gemini_fast_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_FAST_MODEL")
@@ -53,12 +67,42 @@ class AISettings(BaseSettings):
             )
         return v
 
-    @field_validator("gemini_max_retries")
+    @field_validator("gemini_max_retries", "ollama_max_retries")
     @classmethod
     def _bounded_retries(cls, v: int) -> int:
         if not 0 <= v <= 5:
-            raise ValueError("GEMINI_MAX_RETRIES must be between 0 and 5 (no unbounded retries)")
+            raise ValueError("AI max retries must be between 0 and 5 (no unbounded retries)")
         return v
+
+    @property
+    def text_model(self) -> str:
+        return self.ollama_text_model if self.ai_provider == "ollama" else self.gemini_text_model
+
+    @property
+    def fast_model(self) -> str:
+        return self.ollama_fast_model if self.ai_provider == "ollama" else self.gemini_fast_model
+
+    @property
+    def embedding_model(self) -> str:
+        return (
+            self.ollama_embedding_model
+            if self.ai_provider == "ollama"
+            else self.gemini_embedding_model
+        )
+
+    @property
+    def embedding_dim(self) -> int:
+        return (
+            self.ollama_embedding_dim if self.ai_provider == "ollama" else self.gemini_embedding_dim
+        )
+
+    @property
+    def max_tool_iterations(self) -> int:
+        return (
+            self.ollama_max_tool_iterations
+            if self.ai_provider == "ollama"
+            else self.gemini_max_tool_iterations
+        )
 
     def validate_for_startup(self, app_env: AppEnv) -> None:
         """Fail clearly when AI is required but unconfigured.
@@ -68,7 +112,13 @@ class AISettings(BaseSettings):
         """
         if not self.ai_required:
             return
-        if self.gemini_api_key is None or not self.gemini_api_key.get_secret_value().strip():
+        if self.ai_provider == "ollama":
+            if not self.ollama_base_url.strip() or not self.ollama_text_model.strip():
+                raise ConfigurationError(
+                    "AI_PROVIDER=ollama, but OLLAMA_BASE_URL or OLLAMA_TEXT_MODEL is empty.\n"
+                    "  Fix: set both in apps/api/.env, or set AI_REQUIRED=false."
+                )
+        elif self.gemini_api_key is None or not self.gemini_api_key.get_secret_value().strip():
             raise ConfigurationError(
                 "GEMINI_API_KEY is not set, but AI_REQUIRED=true.\n"
                 "  Fix: add GEMINI_API_KEY to apps/api/.env (copy apps/api/.env.example).\n"
@@ -83,6 +133,12 @@ class AISettings(BaseSettings):
 
     @property
     def is_configured(self) -> bool:
+        if self.ai_provider == "ollama":
+            return bool(
+                self.ollama_base_url.strip()
+                and self.ollama_text_model.strip()
+                and self.ollama_embedding_model.strip()
+            )
         return bool(self.gemini_api_key and self.gemini_api_key.get_secret_value().strip())
 
 

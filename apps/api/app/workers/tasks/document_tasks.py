@@ -6,6 +6,7 @@ import asyncio
 import uuid
 from pathlib import Path
 
+from app.ai.providers.base import DocumentUnderstandingProvider
 from app.ai.providers.registry import ai_is_available, get_embedding_provider, get_llm_provider
 from app.ai.services.embeddings import EmbeddingService
 from app.ai.services.ingestion import IngestionService
@@ -30,9 +31,11 @@ async def _ingest(document_id: uuid.UUID) -> str:
             log.error("stored_file_missing", document_id=str(document_id))
             return "file_missing"
 
+        llm = get_llm_provider()
+        document_reader = llm if isinstance(llm, DocumentUnderstandingProvider) else None
         service = IngestionService(
             embeddings=EmbeddingService(get_embedding_provider()),
-            document_reader=get_llm_provider(),  # type: ignore[arg-type]
+            document_reader=document_reader,
         )
         content = await asyncio.to_thread(path.read_bytes)
         chunks = await service.ingest(session=session, document=document, content=content)

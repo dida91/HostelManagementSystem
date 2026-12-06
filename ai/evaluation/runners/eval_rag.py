@@ -41,7 +41,7 @@ TOP_K = 5
 
 async def main() -> int:
     if not ai_is_available():
-        print("GEMINI_API_KEY is not configured -- cannot evaluate.", file=sys.stderr)
+        print("AI provider is not configured -- cannot evaluate.", file=sys.stderr)
         return 2
 
     from sqlalchemy import func, select

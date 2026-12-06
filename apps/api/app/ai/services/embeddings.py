@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.providers.base import EmbeddingProvider
 from app.ai.telemetry.tracing import ai_span
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.models.document import ChunkEmbedding, DocumentChunk
 
@@ -80,11 +81,12 @@ class EmbeddingService:
             # reporting stays meaningful across operation types.
             span.record_usage(sum(r.token_count or 0 for r in rows), 0)
 
+        provider_name = get_settings().ai.ai_provider
         for chunk, vec in zip(rows, vectors, strict=True):
             session.add(
                 ChunkEmbedding(
                     chunk_id=chunk.id,
-                    provider="gemini",
+                    provider=provider_name,
                     model=self.model_name,
                     dim=vec.dim,
                     embedding=vec.values,

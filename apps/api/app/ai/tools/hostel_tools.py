@@ -28,6 +28,7 @@ from app.models.mess import Announcement, MessMenu
 from app.models.user import Student, User
 from app.services.announcements import visible_audiences
 
+STUDENT_ROLES = {UserRole.STUDENT}
 ALL_ROLES = {UserRole.STUDENT, UserRole.STAFF, UserRole.WARDEN, UserRole.SUPER_ADMIN}
 STAFF_ROLES = {UserRole.STAFF, UserRole.WARDEN, UserRole.SUPER_ADMIN}
 
@@ -53,7 +54,7 @@ def _require_student(ctx: ToolContext) -> Any:
     description=(
         "Get the signed-in student's own profile details (name, student code, college, status)."
     ),
-    allowed_roles=ALL_ROLES,
+    allowed_roles=STUDENT_ROLES,
 )
 async def get_student_profile(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     sid = _require_student(ctx)
@@ -78,7 +79,7 @@ async def get_student_profile(ctx: ToolContext, args: dict[str, Any]) -> dict[st
 @registry.register(
     name="get_room_assignment",
     description="Get the signed-in student's current room and bed assignment.",
-    allowed_roles=ALL_ROLES,
+    allowed_roles=STUDENT_ROLES,
 )
 async def get_room_assignment(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     sid = _require_student(ctx)
@@ -114,7 +115,7 @@ async def get_room_assignment(ctx: ToolContext, args: dict[str, Any]) -> dict[st
         "Get the signed-in student's current outstanding fee balance in NPR. "
         "This figure is computed by the database from the ledger; use it exactly as given."
     ),
-    allowed_roles=ALL_ROLES,
+    allowed_roles=STUDENT_ROLES,
 )
 async def get_fee_balance(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     sid = _require_student(ctx)
@@ -159,7 +160,7 @@ async def get_fee_balance(ctx: ToolContext, args: dict[str, Any]) -> dict[str, A
             }
         },
     },
-    allowed_roles=ALL_ROLES,
+    allowed_roles=STUDENT_ROLES,
 )
 async def get_leave_requests(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     sid = _require_student(ctx)
@@ -190,7 +191,7 @@ async def get_leave_requests(ctx: ToolContext, args: dict[str, Any]) -> dict[str
 @registry.register(
     name="get_complaint_status",
     description="List the signed-in student's own complaints and their current status.",
-    allowed_roles=ALL_ROLES,
+    allowed_roles=STUDENT_ROLES,
 )
 async def get_complaint_status(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     sid = _require_student(ctx)
@@ -374,13 +375,16 @@ async def search_hostel_documents(ctx: ToolContext, args: dict[str, Any]) -> dic
         "found": True,
         "passages": [
             {
+                "tag": f"[S{i}]",
                 "source": c.source_label,
+                "document_id": str(c.document_id),
                 "document_title": c.document_title,
                 "page_number": c.page_number,
                 "section": c.section_path,
+                "chunk_id": str(c.chunk_id),
                 "text": c.text,
             }
-            for c in chunks
+            for i, c in enumerate(chunks, start=1)
         ],
     }
 
@@ -406,7 +410,7 @@ async def search_hostel_documents(ctx: ToolContext, args: dict[str, Any]) -> dic
         },
         "required": ["text"],
     },
-    allowed_roles=ALL_ROLES,
+    allowed_roles=STUDENT_ROLES,
     is_write=True,
 )
 async def create_complaint(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -442,7 +446,7 @@ async def create_complaint(ctx: ToolContext, args: dict[str, Any]) -> dict[str, 
         },
         "required": ["leave_type", "from_date", "to_date", "reason"],
     },
-    allowed_roles=ALL_ROLES,
+    allowed_roles=STUDENT_ROLES,
     is_write=True,
 )
 async def create_leave_request(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:

@@ -1,7 +1,7 @@
 """Provider construction and injection.
 
 The rest of the app asks for an LLMProvider / EmbeddingProvider; it never names
-Gemini. Swapping providers is a change to this module alone.
+a concrete backend. Swapping providers is a configuration choice resolved here.
 """
 
 from __future__ import annotations
@@ -18,6 +18,10 @@ def get_llm_provider() -> LLMProvider:
     settings = get_settings().ai
     if not settings.is_configured:
         raise AIUnavailableError()
+    if settings.ai_provider == "ollama":
+        from app.ai.providers.ollama import OllamaProvider
+
+        return OllamaProvider(settings)
     from app.ai.providers.gemini import GeminiProvider  # local import keeps SDK off the hot path
 
     return GeminiProvider(settings)
@@ -28,6 +32,10 @@ def get_embedding_provider() -> EmbeddingProvider:
     settings = get_settings().ai
     if not settings.is_configured:
         raise AIUnavailableError()
+    if settings.ai_provider == "ollama":
+        from app.ai.providers.ollama import OllamaEmbeddingProvider
+
+        return OllamaEmbeddingProvider(settings)
     from app.ai.providers.gemini import GeminiEmbeddingProvider
 
     return GeminiEmbeddingProvider(settings)

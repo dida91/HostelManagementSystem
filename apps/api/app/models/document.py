@@ -34,7 +34,7 @@ from app.core.db import Base
 from app.models.base import Timestamps, UUIDPrimaryKey
 from app.models.enums import DocumentStatus, DocumentType
 
-EMBEDDING_DIM = get_settings().ai.gemini_embedding_dim
+EMBEDDING_DIM = get_settings().ai.embedding_dim
 
 
 class Document(UUIDPrimaryKey, Timestamps, Base):
